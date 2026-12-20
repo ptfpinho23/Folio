@@ -1,0 +1,163 @@
+name: Build Folio
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: Folio.html
+          if-no-files-found: error
+      - run: npx playwright install --with-deps chromium
+      - run: npm test -- --workers=2
+      - run: npm run test:network
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            platform: win
+            arch: x64
+          - os: macos-15
+            platform: mac
+            arch: arm64
+          - os: macos-15
+            platform: mac
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm ci --prefix desktop
+      - run: npm run package --prefix desktop -- --${{ matrix.platform }} --${{ matrix.arch }}
+      - name: Validate macOS signature
+        if: runner.os == 'macOS'
+        run: codesign --verify --deep --strict desktop/out/mac*/Folio.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            desktop/out/*.exe
+            desktop/out/*.dmg
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'build-tools;35.0.0'
+      - run: gradle -p android :app:lintRelease :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-unsigned
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+      - name: Fetch the signed build for this tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/checkout@v4
+        with:
+          ref: android-builds
+          path: signed
+          persist-credentials: false
+      - name: Check signer, source revision and packaged editor
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+          test "$(cat signed/source)" = "$GITHUB_SHA"
+          apk="signed/Folio-${GITHUB_REF_NAME#v}-android.apk"
+          signer=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | awk '/certificate SHA-256 digest:/ {print $NF}')
+          test "$signer" = "$(cat android/signer.sha256)"
+          unzip -p "$apk" assets/Folio.html | cmp - Folio.html
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: android-signed
+          path: signed/*.apk
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [web, desktop, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: 'desktop-*'
+          merge-multiple: true
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-signed
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: release
+      - name: Publish installers and checksums
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(ls *.dmg | wc -l)" = 2
+          sha256sum *.exe *.dmg *.apk Folio.html > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Folio $GITHUB_REF_NAME" --notes-file - <<'NOTES'
+          Write offline or open Settings → Shared workspace to connect your HTTPS Folio server. Type `@tomorrow`, `@next Wednesday` or `@in 2 weeks` to insert editable dates.
+
+          - **Windows** — x64 setup executable, unsigned.
+          - **macOS** — arm64 for Apple silicon or x64 for Intel. Ad hoc signed, without Apple notarization.
+          - **Android** — signed APK for Android 8 or later with an up-to-date System WebView.
+          - **Browser** — download Folio.html and open it locally.
+
+          Notes on each device stay separate from the shared workspace. Use Settings to back up your notes. SHA256SUMS.txt lists checksums for all downloads.
+          NOTES

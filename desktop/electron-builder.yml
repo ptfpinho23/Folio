@@ -1,0 +1,21 @@
+appId: io.github.ptfpinho23.folio
+productName: Folio
+directories:
+  output: out
+files:
+  - main.cjs
+  - app/**
+icon: app/icon.png
+artifactName: Folio-${version}-${os}-${arch}.${ext}
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  category: public.app-category.productivity
+  target: dmg
+  extendInfo:
+    NSMicrophoneUsageDescription: Record speech for transcription by your chosen Folio server.
+  identity: "-"
+  hardenedRuntime: false

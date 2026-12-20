@@ -1,0 +1,29 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'io.github.ptfpinho23.folio'
+    compileSdk 36
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    defaultConfig {
+        applicationId 'io.github.ptfpinho23.folio'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('bundled/folio-assets')
+    sourceSets.main.res.srcDir layout.buildDirectory.dir('bundled/folio-res')
+}
+
+def web = tasks.register('bundleFolio', Sync) {
+    from('../../Folio.html') { into 'folio-assets' }
+    from('../../network/pwa/icon-512.png') { rename { 'folio.png' }; into 'folio-res/drawable-nodpi' }
+    into layout.buildDirectory.dir('bundled')
+    doFirst {
+        if (!file('../../Folio.html').exists()) throw new GradleException('Build Folio.html first with npm run build')
+    }
+}
+tasks.named('preBuild').configure { dependsOn web }

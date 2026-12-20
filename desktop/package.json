@@ -1,0 +1,17 @@
+{
+  "name": "folio-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Write and organize your notes in Folio",
+  "author": "Pedro Pinho",
+  "main": "main.cjs",
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "scripts": {
+    "prepare-app": "node prepare.cjs",
+    "start": "node prepare.cjs && electron .",
+    "package": "node prepare.cjs && electron-builder --publish never"
+  }
+}

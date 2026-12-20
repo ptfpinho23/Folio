@@ -1,0 +1,29 @@
+name: folio
+services:
+  folio:
+    build: .
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      FOLIO_HOSTNAME: "${FOLIO_HOSTNAME:-}"
+      FOLIO_HTTPS_ORIGIN: "${FOLIO_HTTPS_ORIGIN:-}"
+    ports:
+      - "${FOLIO_LAN_IP:?Set FOLIO_LAN_IP to the server LAN IPv4 address}:3000:3000"
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - type: bind
+        source: ./.folio
+        target: /data
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/workspace').then(r=>process.exit(r.status===401?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 12s
+      start_interval: 2s

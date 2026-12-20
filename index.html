@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f8f8f6" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Choose the correct background before the bundled editor loads.
+      ;(() => {
+        let saved
+        try {
+          saved = localStorage.getItem('folio.appearance')
+        } catch {}
+        const choice = saved === 'light' || saved === 'dark' ? saved : 'system'
+        const root = document.documentElement
+        root.dataset.appearance = choice
+        root.dataset.theme =
+          choice === 'system'
+            ? matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light'
+            : choice
+      })()
+    </script>
+    <style>
+      html[data-theme='dark'] {
+        color-scheme: dark;
+        background: #191c1b;
+      }
+      html[data-theme='light'] {
+        color-scheme: light;
+        background: #fff;
+      }
+    </style>
+    <title>Folio</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23236752'/%3E%3Cpath fill='white' d='M8 7H25L22 11H13V15H22L19 19H13V25H8Z'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
