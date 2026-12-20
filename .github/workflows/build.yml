@@ -170,3 +170,7 @@ jobs:
 
           Notes on each device stay separate from the shared workspace. Use Settings to back up your notes. SHA256SUMS.txt lists checksums for all downloads.
           NOTES
+
+  verify-published-android:
+    needs: release
+    uses: ./.github/workflows/android-smoke.yml

@@ -1,0 +1,50 @@
+name: Test Android release
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/android-smoke.yml
+      - scripts/test-android.sh
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch and authenticate the published APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$(node -p "require('./package.json').version")"
+          gh release download "$tag" -p '*.apk'
+          signer=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs ./*.apk | awk '/certificate SHA-256 digest:/ {print $NF}')
+          test "$signer" = "$(cat android/signer.sha256)"
+      - name: Enable the hosted runner's emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: bash scripts/test-android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-launch
+          path: |
+            android-launch.png
+            screen.xml
+          if-no-files-found: ignore
