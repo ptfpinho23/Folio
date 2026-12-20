@@ -161,7 +161,9 @@ jobs:
           sha256sum *.exe *.dmg *.apk Folio.html > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Folio $GITHUB_REF_NAME" --notes-file - <<'NOTES'
-          Write offline or open Settings → Shared workspace to connect your HTTPS Folio server. Type `@tomorrow`, `@next Wednesday` or `@in 2 weeks` to insert editable dates.
+          Android now opens your last working server on launch. After upgrading, connect once under Settings → Shared workspace and select **Keep me signed in on this device** to skip future sign-ins. Update self-hosted servers to this version too.
+
+          Use Back to return to local notes. Settings → Shared workspace → Forget server clears the saved connection.
 
           - **Windows** — x64 setup executable, unsigned.
           - **macOS** — arm64 for Apple silicon or x64 for Intel. Ad hoc signed, without Apple notarization.

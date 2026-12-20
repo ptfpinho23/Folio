@@ -28,6 +28,25 @@ public class MainActivity extends Activity {
     private byte[] export;
     private PermissionRequest mic;
 
+    private void connect(String server) {
+        startActivity(new Intent(this, SharedActivity.class).putExtra("server", server));
+    }
+
+    private void connectionError(boolean tls) {
+        if (isFinishing() || isDestroyed() || web.getVisibility() != android.view.View.VISIBLE) return;
+        web.setVisibility(android.view.View.INVISIBLE);
+        String detail = tls ? "Check that the server uses HTTPS on this port and has a valid certificate."
+            : "Check the server address and your Wi-Fi or VPN connection.";
+        new AlertDialog.Builder(this).setTitle("Couldn’t open Folio")
+            .setMessage(origin + "\n\n" + detail)
+            .setNegativeButton("Local notes", (d, i) -> finish())
+            .setPositiveButton("Retry", (d, i) -> {
+                web.setVisibility(android.view.View.VISIBLE);
+                web.loadUrl(origin);
+            })
+            .setOnCancelListener(d -> finish()).show();
+    }
+
     private boolean trusted(Uri uri) {
         return uri != null && "https".equals(uri.getScheme()) &&
             origin.equals("https://" + uri.getEncodedAuthority() + "/");
@@ -39,6 +58,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        WorkspaceStore store = new WorkspaceStore(this);
         boolean remote = this instanceof SharedActivity;
         origin = remote ? getIntent().getStringExtra("server") : LOCAL;
         if (origin == null || !trusted(Uri.parse(origin))) { finish(); return; }
@@ -65,8 +85,16 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setUserAgentString(settings.getUserAgentString() + " FolioAndroid/1");
+        settings.setUserAgentString(settings.getUserAgentString() + " FolioAndroid/2");
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError error) {
+                if (remote && req.isForMainFrame()) {
+                    connectionError(error.getErrorCode() == ERROR_FAILED_SSL_HANDSHAKE);
+                }
+            }
+            @Override public void onReceivedHttpError(WebView view, WebResourceRequest req, WebResourceResponse response) {
+                if (remote && req.isForMainFrame()) connectionError(false);
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
                 if (remote || !LOCAL.equals(req.getUrl().toString())) return null;
                 try {
@@ -79,8 +107,7 @@ public class MainActivity extends Activity {
                 if (trusted(url)) return false;
                 if (!remote && "https".equals(url.getScheme()) && "folio-connect".equals(url.getFragment())
                         && url.getUserInfo() == null && url.getHost() != null) {
-                    startActivity(new Intent(MainActivity.this, SharedActivity.class)
-                        .putExtra("server", "https://" + url.getEncodedAuthority() + "/"));
+                    connect("https://" + url.getEncodedAuthority() + "/");
                 } else if (req.hasGesture() && ("https".equals(url.getScheme()) || "http".equals(url.getScheme()))) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, url)); }
                     catch (android.content.ActivityNotFoundException e) { message("No browser available."); }
@@ -99,7 +126,38 @@ public class MainActivity extends Activity {
             }
             @Override public boolean onJsPrompt(WebView view, String url, String msg,
                                                 String payload, JsPromptResult result) {
-                if (!"folio-export".equals(msg) || !trusted(Uri.parse(url))) return false;
+                // Derive the origin from the native activity and require the calling
+                // frame and the top-level page to agree. Never take it from JS.
+                if (url == null || view.getUrl() == null || !trusted(Uri.parse(url))
+                        || !trusted(Uri.parse(view.getUrl()))) {
+                    result.cancel();
+                    return true;
+                }
+                if (!remote && "folio-forget".equals(msg)) {
+                    store.forget();
+                    result.confirm("ok");
+                    return true;
+                }
+                if (!remote && "folio-server".equals(msg)) {
+                    result.confirm(store.server());
+                    return true;
+                }
+                if (remote && "folio-restore".equals(msg)) {
+                    result.confirm(store.restore(origin));
+                    return true;
+                }
+                if (remote && "folio-save".equals(msg)) {
+                    boolean saved = payload != null && payload.length() <= 256 && store.save(origin, payload);
+                    if (!saved) message("Couldn’t keep you signed in. Sign in again next time.");
+                    result.confirm(saved ? "ok" : "");
+                    return true;
+                }
+                if (remote && "folio-lock".equals(msg)) {
+                    store.lock(origin);
+                    result.confirm("ok");
+                    return true;
+                }
+                if (!"folio-export".equals(msg)) return false;
                 try {
                     JSONObject doc = new JSONObject(payload);
                     boolean json = "application/json".equals(doc.getString("type"));
@@ -136,6 +194,9 @@ public class MainActivity extends Activity {
             }
         });
         web.loadUrl(origin);
+        // Keep the offline editor underneath. Back returns to it without
+        // immediately reopening the server or duplicating a restored activity.
+        if (!remote && state == null && !store.server().isEmpty()) connect(store.server());
     }
 
     private void finishMic(boolean allowed) {

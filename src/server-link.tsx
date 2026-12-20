@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { androidRequest, androidSession } from './android'
 import { Cloud, ArrowUpRight } from 'lucide-react'
 
 const serverKey = 'folio.server'
@@ -12,6 +13,28 @@ export function savedServer() {
 export function ServerLink() {
   const [url, setUrl] = useState(savedServer)
   const [error, warn] = useState(false)
+  const [saved, setSaved] = useState('')
+  useEffect(() => {
+    if (!androidSession) return
+    function refresh() {
+      if (document.hidden) return
+      const current = androidRequest('server').replace(/\/$/, '')
+      setSaved(current)
+      if (current) setUrl(current)
+    }
+    refresh()
+    document.addEventListener('visibilitychange', refresh)
+    return () => document.removeEventListener('visibilitychange', refresh)
+  }, [])
+  function forget() {
+    if (androidRequest('forget') !== 'ok') return
+    try {
+      localStorage.removeItem(serverKey)
+    } catch {}
+    setUrl('')
+    setSaved('')
+    warn(false)
+  }
   return (
     <section className="connection" aria-label="Shared workspace">
       <h3>
@@ -36,7 +59,7 @@ export function ServerLink() {
             )
               throw Error()
             try {
-              localStorage.setItem(serverKey, address.origin)
+              if (!androidSession) localStorage.setItem(serverKey, address.origin)
             } catch {}
             location.assign(address.origin + '/#folio-connect')
           } catch {
@@ -61,6 +84,17 @@ export function ServerLink() {
           <ArrowUpRight size={15} />
         </button>
       </form>
+      {androidSession &&
+        (saved ? (
+          <>
+            <p className="saved-server">Opens on launch · {saved}</p>
+            <div className="mcp-actions">
+              <button onClick={forget}>Forget server</button>
+            </div>
+          </>
+        ) : (
+          <p>After you sign in, Folio will open that server on launch. Use Back to return to local notes.</p>
+        ))}
       {error && <p role="alert">Use the HTTPS address of your Folio server without a path or credentials.</p>}
     </section>
   )

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { androidRequest, androidSession } from './android'
 import { Logo } from './icons'
 import { Install } from './install'
 import { parseWorkspace, type Workspace } from './workspace'
@@ -7,6 +8,15 @@ export const network = !!document.querySelector('meta[name=folio-storage][conten
 const sessionKey = 'folio.session'
 type Snapshot = { workspace: Workspace; version: number }
 let access = ''
+let remembered = false
+
+function clearSession() {
+  remembered = false
+  androidRequest('lock')
+  try {
+    sessionStorage.removeItem(sessionKey)
+  } catch {}
+}
 export const sessionAccess = () => access
 let changingToken = false
 export async function changeAccessToken(token: string) {
@@ -24,6 +34,7 @@ export async function changeAccessToken(token: string) {
     if (!response.ok) throw Error('Could not save the token. Check your server and try again.')
     if (!(await response.json()).updated) throw Error('Could not confirm the change.')
     access = token
+    if (remembered) remembered = androidRequest('save', token) === 'ok'
     try {
       sessionStorage.setItem(sessionKey, access)
     } catch {}
@@ -42,6 +53,7 @@ function request(options: RequestInit = {}) {
 export function Unlock({ children }: { children: (initial: Snapshot) => ReactNode }) {
   const [snapshot, open] = useState<Snapshot>()
   const [key, setKey] = useState('')
+  const [keep, setKeep] = useState(false)
   const [error, warn] = useState('')
   const [busy, wait] = useState(false)
   const [offline, setOffline] = useState(!navigator.onLine)
@@ -56,21 +68,23 @@ export function Unlock({ children }: { children: (initial: Snapshot) => ReactNod
       window.removeEventListener('online', changed)
     }
   }, [])
-  async function connect(token: string) {
+  async function connect(token: string, persist: boolean) {
     wait(true)
     access = token.trim()
     try {
       const response = await request()
       if (response.status === 401) {
-        try {
-          sessionStorage.removeItem(sessionKey)
-        } catch {}
+        clearSession()
         warn('Check your access key and try again.')
         return
       }
       if (!response.ok) throw Error()
       const data = await response.json()
       const workspace = parseWorkspace(JSON.stringify(data.workspace))
+      // Only a valid sign-in can replace the default server.
+      const saved = androidRequest('save', persist ? access : '')
+      remembered = persist && saved === 'ok'
+      setKey('')
       try {
         sessionStorage.setItem(sessionKey, access)
         const view = JSON.parse(sessionStorage.getItem('folio.view') || '{}')
@@ -87,10 +101,13 @@ export function Unlock({ children }: { children: (initial: Snapshot) => ReactNod
     }
   }
   useEffect(() => {
+    const saved = androidRequest('restore')
+    let stored = ''
     try {
-      const stored = sessionStorage.getItem(sessionKey)
-      if (stored) void connect(stored)
+      stored = sessionStorage.getItem(sessionKey) || ''
     } catch {}
+    if (saved) setKeep(true)
+    if (saved || stored) void connect(saved || stored, !!saved)
   }, [])
   if (snapshot) return children(snapshot)
   return (
@@ -98,7 +115,7 @@ export function Unlock({ children }: { children: (initial: Snapshot) => ReactNod
       <form
         onSubmit={(ev) => {
           ev.preventDefault()
-          void connect(key)
+          void connect(key, keep)
         }}
       >
         <div className="brand">
@@ -120,6 +137,17 @@ export function Unlock({ children }: { children: (initial: Snapshot) => ReactNod
           value={key}
           onChange={(ev) => setKey(ev.target.value)}
         />
+        {androidSession && (
+          <label className="remember-session">
+            <input
+              type="checkbox"
+              checked={keep}
+              disabled={busy}
+              onChange={(ev) => setKeep(ev.target.checked)}
+            />
+            Keep me signed in on this device
+          </label>
+        )}
         {error && (
           <p role="alert" className="danger">
             {error}
@@ -135,9 +163,7 @@ export function Unlock({ children }: { children: (initial: Snapshot) => ReactNod
 }
 
 export function lock() {
-  try {
-    sessionStorage.removeItem(sessionKey)
-  } catch {}
+  clearSession()
   location.reload()
 }
 
@@ -158,6 +184,7 @@ export function sync(
     disposed = false
   let timer = 0
   function expired() {
+    clearSession()
     blocked = true
     warn('Access token changed. Back up any unsaved edits, then reload and sign in again.')
   }

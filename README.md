@@ -29,6 +29,12 @@ The app starts with local notes. Each installation and browser profile has separ
 
 In the app, open **Settings → Shared workspace** and enter your Folio server’s HTTPS address. Sign in with the server access key. Local notes stay on your device. You can also open the HTTPS address in a browser and install Folio as a PWA. The service worker caches public UI assets only. Shared notes require a connection. Wait for **Saved to server** before switching devices. If edits conflict, download your pending changes before reloading.
 
+### Android startup
+
+After you sign in successfully, Android opens that server on the next launch. Select **Keep me signed in on this device** to store the access key encrypted with Android Keystore. If you leave this unchecked, startup opens the sign-in form for your server. To remove the saved key while keeping the address, use **Settings → Lock workspace**.
+
+Use Android Back to return to the offline editor. Under **Settings → Shared workspace**, choose **Forget server** to clear the saved connection and start locally again. Failed connection attempts leave the working address intact. If a server is offline on launch, choose **Retry** or **Local notes**. Sign in once after upgrading from 1.0.0. The server needs the updated Folio web interface to support remembered sign-in.
+
 ## Host a workspace
 
 Use Node.js 24 and npm. From the repository root run the following commands.
