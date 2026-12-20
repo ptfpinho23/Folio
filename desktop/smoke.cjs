@@ -5,13 +5,14 @@ const path = require('node:path')
 const assert = require('node:assert/strict')
 async function run() {
   const profile = mkdtempSync(path.join(tmpdir(), 'folio-test-'))
+  const executable = process.argv[2]
   const electron = await _electron.launch({
-    executablePath: require('electron'),
-    args: ['--user-data-dir=' + profile, __dirname],
+    executablePath: executable ? path.resolve(executable) : require('electron'),
+    args: ['--user-data-dir=' + profile, ...(executable ? [] : [__dirname])],
     timeout: 30000,
   })
   try {
-    const page = await electron.firstWindow()
+    const page = await electron.firstWindow({ timeout: 30000 })
     page.setDefaultTimeout(7500)
     await page.getByText('New page', { exact: true }).click()
     await page.getByLabel('Page title').fill('Desktop note')

@@ -61,6 +61,12 @@ jobs:
       - run: npm run build
       - run: npm ci --prefix desktop
       - run: npm run package --prefix desktop -- --${{ matrix.platform }} --${{ matrix.arch }}
+      - name: Launch Windows application
+        if: runner.os == 'Windows'
+        run: node desktop/smoke.cjs desktop/out/win-unpacked/Folio.exe
+      - name: Launch macOS application
+        if: runner.os == 'macOS' && matrix.arch == 'arm64'
+        run: node desktop/smoke.cjs desktop/out/mac*/Folio.app/Contents/MacOS/Folio
       - name: Validate macOS signature
         if: runner.os == 'macOS'
         run: codesign --verify --deep --strict desktop/out/mac*/Folio.app
@@ -91,7 +97,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.14.3
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'build-tools;35.0.0'
+      - name: Install Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
+            'platforms;android-36' 'build-tools;36.0.0' 'build-tools;35.0.0'
       - run: gradle -p android :app:lintRelease :app:assembleRelease
       - uses: actions/upload-artifact@v4
         with:
