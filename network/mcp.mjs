@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { marked } from 'marked'
 import sanitizeHtml from 'sanitize-html'
 import TurndownService from 'turndown'
+import { searchIndex, searchPages } from '../src/search.ts'
 import { makePage, visible, label, dateLabel } from '../src/workspace.ts'
 import { read, write, Conflict } from './store.mjs'
 
@@ -101,11 +102,7 @@ export function createMcp() {
     'Find pages by title or body text.',
     { query: z.string().trim().min(1) },
     ({ query }, pages) => ({
-      pages: pages
-        .filter((p) =>
-          (p.title + ' ' + converter.turndown(p.html)).toLowerCase().includes(query.toLowerCase()),
-        )
-        .map(summary),
+      pages: searchPages(searchIndex(pages), query).map(({ page }) => summary(page)),
     }),
   )
   tool(

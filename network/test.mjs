@@ -136,8 +136,13 @@ test('Browser and both MCP transports share one workspace', { timeout: 30000 }, 
   const child = await call(http, 'create_page', {
     parent: draft.id,
     title: 'Child from MCP',
-    markdown: '**Hello**',
+    markdown: '**Hello** Browser test',
   })
+  const ranked = await call(http, 'search_pages', { query: 'BROWSER-test' })
+  assert.deepEqual(
+    ranked.pages.map((page) => page.id),
+    [draft.id, child.id],
+  )
   await p.locator('.child').getByText('Child from MCP').click()
   await p.locator('.tiptap strong').getByText('Hello').waitFor()
   await call(stdio, 'update_page', { id: child.id, version: child.version, title: 'Renamed' })

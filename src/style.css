@@ -1659,3 +1659,48 @@ pre code {
 .saved-server {
   overflow-wrap: anywhere;
 }
+
+.results .search-hit {
+  min-height: 44px;
+  height: auto;
+  padding: 10px;
+  text-align: left;
+  align-items: flex-start;
+  border-radius: 8px;
+}
+.search-hit > svg {
+  margin-top: 2px;
+  color: var(--muted);
+}
+.results .hit-copy {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  line-height: 1.45;
+}
+.hit-copy strong,
+.hit-copy small.excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 550;
+}
+.results .hit-copy small {
+  display: block;
+  max-width: 100%;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-weight: 400;
+}
+.results .hit-copy small.excerpt {
+  display: -webkit-box;
+  font-size: 13px;
+}
+.search-hit mark {
+  background: var(--selection);
+  color: var(--heading);
+  border-radius: 3px;
+}

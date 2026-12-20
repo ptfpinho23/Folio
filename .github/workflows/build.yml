@@ -161,6 +161,8 @@ jobs:
           sha256sum *.exe *.dmg *.apk Folio.html > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Folio $GITHUB_REF_NAME" --notes-file - <<'NOTES'
+          Search ranks matching titles first and uses parent pages to distinguish similar results. Highlighted excerpts show where a match occurs in a note. The same ranking applies to MCP.
+
           Android now opens your last working server on launch. After upgrading, connect once under Settings → Shared workspace and select **Keep me signed in on this device** to skip future sign-ins. Update self-hosted servers to this version too.
 
           Use Back to return to local notes. Settings → Shared workspace → Forget server clears the saved connection.

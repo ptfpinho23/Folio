@@ -21,7 +21,8 @@ Windows builds are unsigned. The macOS apps use ad hoc signing and are not notar
 - Type `/` to choose a command. Use `/page` for a child page, `/divider` for a horizontal line and `/date` for the date picker.
 - Start a line with `#`, `##`, `###`, `-`, `1.`, `[]` or `>` followed by a space. Try `**bold**` and `*italic*` or paste Markdown.
 - Select a word or phrase to format it. The underlined A changes the text or highlight color.
-- Search with Ctrl+K or Cmd+K. Open **Settings → Appearance** to follow the device theme or choose light or dark.
+- Search with Ctrl+K or Cmd+K. Matching titles appear first, with parent pages and highlighted excerpts for body matches. Search handles accents, reordered words and minor title typos. MCP uses the same ranking.
+- Open **Settings → Appearance** to follow the device theme or choose light or dark.
 
 ## Storage and sync
 

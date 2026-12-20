@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { useMemo, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Editor } from '@tiptap/react'
 import {
@@ -27,6 +27,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { Logo, PageIcon, choices } from './icons'
+import { normalizeSearch, searchIndex, searchPages } from './search'
 import { NoteEditor } from './editor'
 import { Popover, type Anchor } from './popover'
 import {
@@ -65,6 +66,14 @@ if (!network)
     initial = starter()
     storageError = 'Unable to read local data. Saving paused. Back up your work before closing.'
   }
+
+function Highlight({ text, terms }: { text: string; terms: string[] }) {
+  if (!terms.length) return text
+  return text.split(/([\p{L}\p{M}\p{N}+#&]+)/u).map((part, i) => {
+    const word = normalizeSearch(part)
+    return terms.some((term) => word.includes(term)) ? <mark key={i}>{part}</mark> : part
+  })
+}
 
 function App({ remote }: { remote?: { workspace: Workspace; version: number } }) {
   const [ws, update] = useState(remote?.workspace || initial)
@@ -278,13 +287,17 @@ function App({ remote }: { remote?: { workspace: Workspace; version: number } })
       </div>
     )
   }
-  const found = pages.filter((p) => {
-    if (dialog === 'move' && (p.id === target || ancestors(pages, p).some((a) => a.id === target)))
-      return false
-    return (label(p) + ' ' + p.html.replace(/<[^>]*>/g, ' '))
-      .toLowerCase()
-      .includes(query.toLowerCase().trim())
-  })
+  const searching = dialog === 'search' || dialog === 'move'
+  const index = useMemo(() => (searching ? searchIndex(visible(ws.pages)) : []), [searching, ws.pages])
+  const found = useMemo(() => {
+    const results = searchPages(index, query)
+    return dialog === 'move'
+      ? results.filter(
+          ({ page: p }) => p.id !== target && !ancestors(ws.pages, p).some((a) => a.id === target),
+        )
+      : results
+  }, [index, query, dialog, target, ws.pages])
+  const terms = normalizeSearch(query).split(' ').filter(Boolean)
   function pick(p: Page | null) {
     if (dialog === 'move' && moving) {
       change(target, { parent: p?.id || null })
@@ -324,7 +337,7 @@ function App({ remote }: { remote?: { workspace: Workspace; version: number } })
   })
   useEffect(() => {
     document.querySelector('.results .chosen')?.scrollIntoView({ block: 'nearest' })
-  }, [resultIndex])
+  }, [resultIndex, query])
   const m = menu?.page
   const titles = {
     settings: 'Settings',
@@ -652,7 +665,8 @@ function App({ remote }: { remote?: { workspace: Workspace; version: number } })
                       choose(0)
                     }}
                     onKeyDown={(ev) => {
-                      if (ev.key === 'Enter' && found[resultIndex]) pick(found[resultIndex])
+                      if (ev.key === 'Enter' && !ev.nativeEvent.isComposing && found[resultIndex])
+                        pick(found[resultIndex].page)
                       if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
                         ev.preventDefault()
                         choose(
@@ -670,11 +684,24 @@ function App({ remote }: { remote?: { workspace: Workspace; version: number } })
                       Top level
                     </button>
                   )}
-                  {found.map((p, i) => (
-                    <button className={i === resultIndex ? 'chosen' : ''} key={p.id} onClick={() => pick(p)}>
+                  {found.map(({ page: p, path, excerpt }, i) => (
+                    <button
+                      className={'search-hit' + (i === resultIndex ? ' chosen' : '')}
+                      key={p.id}
+                      onClick={() => pick(p)}
+                    >
                       <PageIcon name={p.icon} />
-                      <span>{label(p)}</span>
-                      <small>{ancestors(pages, p).map(label).join(' / ')}</small>
+                      <span className="hit-copy">
+                        <strong>
+                          <Highlight text={label(p)} terms={terms} />
+                        </strong>
+                        {path && <small>{path}</small>}
+                        {excerpt && (
+                          <small className="excerpt">
+                            <Highlight text={excerpt} terms={terms} />
+                          </small>
+                        )}
+                      </span>
                     </button>
                   ))}
                   {!found.length && <p>No matching pages</p>}

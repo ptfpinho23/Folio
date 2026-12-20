@@ -5,6 +5,7 @@
 !src/
 src/*
 !src/workspace.ts
+!src/search.ts
 !network/
 network/*
 !network/server.mjs

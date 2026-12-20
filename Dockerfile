@@ -18,11 +18,11 @@ COPY --from=speech /build/build/bin/whisper-cli /usr/local/bin/whisper-cli
 COPY --from=speech /build/base-q5.bin /build/LICENSE /opt/whisper/
 COPY network/whisper-model.LICENSE /opt/whisper/
 ENV WHISPER_MODEL=/opt/whisper/base-q5.bin WHISPER_CLI=/usr/local/bin/whisper-cli
-COPY src/workspace.ts ./src/
+COPY src/workspace.ts src/search.ts ./src/
 COPY network/transcribe.mjs network/server.mjs network/stdio.mjs network/store.mjs network/mcp.mjs ./network/
 COPY --chmod=755 network/pwa/ ./network/pwa/
 COPY Folio.html ./
-RUN chmod 644 package*.json src/workspace.ts network/*.mjs Folio.html
+RUN chmod 644 package*.json src/*.ts network/*.mjs Folio.html
 ENV NODE_ENV=production FOLIO_DATA=/data PORT=3000
 USER node
 CMD ["node", "network/server.mjs"]
